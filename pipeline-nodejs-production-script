@@ -1,0 +1,101 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        string(
+            name: 'VERSION',
+            defaultValue: '1.0.0',
+            description: 'Production version'
+        )
+    }
+
+    environment {
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "nexus-node2"
+        NEXUS_FOLDER = "freestyle-node1"
+        APP_NAME = "node1"
+        JENKINS_NODE_COOKIE = "dontkillme"
+    }
+
+    stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Git Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                sh '''
+                    echo "Installing Node Modules"
+                    npm install
+                '''
+            }
+        }
+
+        stage('Start Node Application') {
+            steps {
+                sh '''
+                    echo "Starting Node Application"
+
+                    pm2 restart ${APP_NAME} || \
+                    pm2 start server.js --name ${APP_NAME}
+
+                    pm2 save
+
+                    pm2 status
+                '''
+            }
+        }
+
+        stage('Create TAR Artifact') {
+            steps {
+                sh '''
+                    echo "Creating Nexus Artifact"
+
+                    tar --exclude=node_modules \
+                        --exclude=.git \
+                        -cvf freestyle-node1-${VERSION}.tar .
+
+                    ls -lh freestyle-node1-${VERSION}.tar
+                '''
+            }
+        }
+
+        stage('Upload Artifact to Nexus') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        echo "Uploading Artifact to Nexus"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        --upload-file freestyle-node1-${VERSION}.tar \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${NEXUS_FOLDER}/${VERSION}/freestyle-node1-${VERSION}.tar"
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Node Production Deployment Successful!'
+        }
+
+        failure {
+            echo 'Node Production Deployment Failed!'
+        }
+    }
+}
