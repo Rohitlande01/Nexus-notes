@@ -1,0 +1,9 @@
+/cd /var/www/html/nexus-html/
+
+rm -rf /var/www/html/nexus-html/*
+
+curl -u admin:pass@123 -o /var/www/html/nexus-html/html-project-$VERSION.tar
+
+http://localhost:8081/repository/html-project/nexus-html/html-project/$VERSION/html-project-$VERSION.tar
+
+tar -xvf html-project-$VERSION.tar
