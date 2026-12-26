@@ -1,0 +1,122 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        string(
+            name: 'VERSION',
+            defaultValue: '1.0.0',
+            description: 'React production version'
+        )
+    }
+
+    environment {
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "pipeline-react"
+        NEXUS_FOLDER = "pipeline-react"
+        DEPLOY_DIR = "/var/www/html/react1"
+    }
+
+    stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Git Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                sh '''
+                    echo "Installing React Dependencies"
+                    npm install
+                '''
+            }
+        }
+
+        stage('Build React Project') {
+            steps {
+                sh '''
+                    echo "Building React Application"
+                    npm run build
+
+                    echo "Checking Build Directory"
+                    ls -lh dist/
+                '''
+            }
+        }
+
+        stage('Create TAR Artifact') {
+            steps {
+                sh '''
+                    echo "Creating React TAR Artifact"
+
+                    tar -cvf pipeline-react-${VERSION}.tar dist
+
+                    ls -lh pipeline-react-${VERSION}.tar
+                '''
+            }
+        }
+
+        stage('Upload Artifact to Nexus') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        echo "Uploading React Artifact to Nexus"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        --upload-file freestyle-react-${VERSION}.tar \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${NEXUS_FOLDER}/${VERSION}/pipeline-react-${VERSION}.tar"
+                    '''
+                }
+            }
+        }
+
+        stage('Remove Old Deployment Files') {
+            steps {
+                sh '''
+                    echo "Removing Old React Files"
+
+                    sudo mkdir -p ${DEPLOY_DIR}
+
+                    sudo find ${DEPLOY_DIR} \
+                    -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+                '''
+            }
+        }
+
+        stage('Deploy React Application') {
+            steps {
+                sh '''
+                    echo "Copying New React Build Files"
+
+                    sudo cp -r dist/. ${DEPLOY_DIR}/
+
+                    echo "React Application Deployed Successfully"
+
+                    ls -lh ${DEPLOY_DIR}
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'React Production Deployment Successful!'
+        }
+
+        failure {
+            echo 'React Production Deployment Failed!'
+        }
+    }
+}
