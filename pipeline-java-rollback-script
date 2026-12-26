@@ -1,0 +1,116 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        string(
+            name: 'VERSION',
+            defaultValue: '1.0.0',
+            description: 'Enter rollback version'
+        )
+    }
+
+    environment {
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "nexus-java1"
+        TOMCAT_DIR = "/app/tomcat"
+        DEPLOY_DIR = "/app/tomcat/webapps"
+        JENKINS_NODE_COOKIE = "dontkillme"
+    }
+
+    stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Download WAR from Nexus') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        echo "Downloading Previous Version"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        -o webapp.war \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/nexus-java1/webapp/${VERSION}/webapp-${VERSION}.war"
+
+                        echo "Download Completed"
+
+                        ls -lh webapp.war
+                    '''
+                }
+            }
+        }
+
+        stage('Stop Tomcat') {
+            steps {
+                sh '''
+                    echo "Stopping Tomcat"
+
+                    export JENKINS_NODE_COOKIE=dontkillme
+
+                    ${TOMCAT_DIR}/bin/shutdown.sh || true
+
+                    sleep 10
+                '''
+            }
+        }
+
+        stage('Remove Old Application') {
+            steps {
+                sh '''
+                    echo "Removing Old Application"
+
+                    sudo rm -rf ${DEPLOY_DIR}/nexus-java1
+
+                    sudo rm -f ${DEPLOY_DIR}/nexus-java1.war
+                '''
+            }
+        }
+
+        stage('Deploy Rollback WAR') {
+            steps {
+                sh '''
+                    echo "Deploying Previous Version"
+
+                    sudo cp webapp.war \
+                    ${DEPLOY_DIR}/nexus-java1.war
+
+                    echo "Rollback WAR Deployed"
+                '''
+            }
+        }
+
+        stage('Start Tomcat') {
+            steps {
+                sh '''
+                    echo "Starting Tomcat"
+
+                    export JENKINS_NODE_COOKIE=dontkillme
+
+                    ${TOMCAT_DIR}/bin/startup.sh
+
+                    sleep 10
+
+                    echo "Rollback Completed Successfully"
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Java Rollback Successful!'
+        }
+
+        failure {
+            echo 'Java Rollback Failed!'
+        }
+    }
+}
