@@ -1,0 +1,125 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        string(
+            name: 'VERSION',
+            defaultValue: '1.0.0',
+            description: 'Enter rollback version'
+        )
+    }
+
+    environment {
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "nexus-python1"
+        NEXUS_FOLDER = "pipeline-python1"
+        APP_DIR = "/var/lib/jenkins/workspace/pipeline-python1"
+    }
+
+    stages {
+
+        stage('Stop Old Python Application') {
+            steps {
+                sh '''
+                    echo "Stopping Current Flask Application"
+
+                    sudo pkill -f '[p]ython3 app.py' || true
+
+                    sleep 3
+                '''
+            }
+        }
+
+        stage('Clean Workspace') {
+            steps {
+                dir("${APP_DIR}") {
+                    deleteDir()
+                }
+            }
+        }
+
+        stage('Download Artifact from Nexus') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        cd ${APP_DIR}
+
+                        echo "Downloading Previous Python Version"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        -o pipeline-python1-${VERSION}.tar \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${NEXUS_FOLDER}/${VERSION}/pipeline-python1-${VERSION}.tar"
+
+                        echo "Download Completed"
+
+                        ls -lh pipeline-python1-${VERSION}.tar
+                    '''
+                }
+            }
+        }
+
+        stage('Extract Rollback Artifact') {
+            steps {
+                sh '''
+                    cd ${APP_DIR}
+
+                    echo "Extracting Previous Version"
+
+                    tar -xvf freestyle-python1-${VERSION}.tar
+
+                    echo "Extraction Completed"
+
+                    ls -l
+                '''
+            }
+        }
+
+        stage('Install Python Dependencies') {
+            steps {
+                sh '''
+                    cd ${APP_DIR}
+
+                    echo "Installing Python Dependencies"
+
+                    sudo python3 -m pip install -r requirements.txt
+                '''
+            }
+        }
+
+        stage('Start Rollback Application') {
+            steps {
+                sh '''
+                    cd ${APP_DIR}
+
+                    echo "Starting Previous Flask Version"
+
+                    export BUILD_ID=dontKillMe
+
+                    sudo nohup python3 app.py \
+                    > flask.log 2>&1 < /dev/null &
+
+                    sleep 5
+
+                    echo "Rollback Application Started"
+
+                    cat flask.log
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Python Rollback Successful!'
+        }
+
+        failure {
+            echo 'Python Rollback Failed!'
+        }
+    }
+}
