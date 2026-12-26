@@ -1,0 +1,102 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        string(
+            name: 'VERSION',
+            defaultValue: '1.0.0',
+            description: 'Enter rollback version'
+        )
+    }
+
+    environment {
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "nexus-node2"
+        NEXUS_FOLDER = "freestyle-node1"
+        APP_NAME = "node1"
+        JENKINS_NODE_COOKIE = "dontkillme"
+    }
+
+    stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Download Artifact from Nexus') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        echo "Downloading Previous Version"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        -o freestyle-node1-${VERSION}.tar \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${NEXUS_FOLDER}/${VERSION}/freestyle-node1-${VERSION}.tar"
+
+                        echo "Download Completed"
+
+                        ls -lh freestyle-node1-${VERSION}.tar
+                    '''
+                }
+            }
+        }
+
+        stage('Extract Rollback Artifact') {
+            steps {
+                sh '''
+                    echo "Extracting Previous Version"
+
+                    tar -xvf freestyle-node1-${VERSION}.tar
+
+                    echo "Extraction Completed"
+
+                    ls -l
+                '''
+            }
+        }
+
+        stage('Install Node Modules') {
+            steps {
+                sh '''
+                    echo "Installing Dependencies"
+
+                    npm install
+                '''
+            }
+        }
+
+        stage('Restart Node Application') {
+            steps {
+                sh '''
+                    echo "Restarting Node Application"
+
+                    export JENKINS_NODE_COOKIE=dontkillme
+
+                    pm2 restart ${APP_NAME} || \
+                    pm2 start server.js --name ${APP_NAME}
+
+                    pm2 save
+
+                    pm2 status
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Node Rollback Successful!'
+        }
+
+        failure {
+            echo 'Node Rollback Failed!'
+        }
+    }
+}
