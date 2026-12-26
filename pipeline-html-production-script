@@ -1,0 +1,91 @@
+
+pipeline {
+    agent any
+
+    environment {
+        VERSION = "1.0.0"
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "html-project"
+        NEXUS_DIR = "nexus-html"
+        DEPLOY_DIR = "/var/www/html/nexus-html1"
+        ARTIFACT = "nexus-html-${VERSION}.tar"
+    }
+
+    stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Git Checkout') {
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/Rohitlande01/html1.git'
+            }
+        }
+
+        stage('Build HTML') {
+            steps {
+                sh '''
+                    echo "Checking HTML files"
+                    ls -l
+                '''
+            }
+        }
+
+        stage('Production Deployment') {
+            steps {
+                sh '''
+                    echo "Removing Old Files"
+                    sudo mkdir -p ${DEPLOY_DIR}
+                    sudo rm -rf ${DEPLOY_DIR}/*
+
+                    echo "Copying New Files"
+                    sudo cp -r ./* ${DEPLOY_DIR}/
+                '''
+            }
+        }
+
+        stage('Create Artifact') {
+            steps {
+                sh '''
+                    echo "Creating TAR Artifact"
+
+                    tar --exclude=.git \
+                        -cf ${ARTIFACT} .
+
+                    ls -lh ${ARTIFACT}
+                '''
+            }
+        }
+
+        stage('Upload to Nexus') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        echo "Uploading Artifact to Nexus"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        --upload-file ${ARTIFACT} \
+                        ${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_DIR}/${VERSION}/${ARTIFACT}
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Production Deployment Successful!'
+        }
+        failure {
+            echo 'Production Deployment Failed!'
+        }
+    }
+}
