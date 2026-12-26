@@ -1,0 +1,78 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        string(
+            name: 'VERSION',
+            defaultValue: '1.0.0',
+            description: 'Enter rollback version'
+        )
+    }
+
+    environment {
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "html-project"
+        NEXUS_DIR = "nexus-html"
+        DEPLOY_DIR = "/var/www/html/nexus-html1"
+    }
+
+    stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Download Artifact') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        echo "Downloading Previous Version"
+
+                        ARTIFACT="nexus-html-${VERSION}.tar"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        -o "$ARTIFACT" \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_DIR}/${VERSION}/${ARTIFACT}"
+
+                        ls -lh "$ARTIFACT"
+                    '''
+                }
+            }
+        }
+
+        stage('Extract Artifact') {
+            steps {
+                sh '''
+                    echo "Removing Current Files"
+
+                    sudo mkdir -p ${DEPLOY_DIR}
+                    sudo rm -rf ${DEPLOY_DIR}/*
+
+                    echo "Extracting Rollback Version"
+
+                    sudo tar -xf nexus-html-${VERSION}.tar \
+                        -C ${DEPLOY_DIR}
+
+                    echo "Rollback Completed"
+                    ls -l ${DEPLOY_DIR}
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Rollback Successful!'
+        }
+        failure {
+            echo 'Rollback Failed!'
+        }
+    }
+}
