@@ -13,7 +13,7 @@ pipeline {
     environment {
         NEXUS_URL = "http://localhost:8081"
         NEXUS_REPO = "nexus-node2"
-        NEXUS_FOLDER = "freestyle-node1"
+        NEXUS_FOLDER = "pipeline-node1"
         APP_NAME = "node1"
         JENKINS_NODE_COOKIE = "dontkillme"
     }
@@ -63,9 +63,9 @@ pipeline {
 
                     tar --exclude=node_modules \
                         --exclude=.git \
-                        -cvf freestyle-node1-${VERSION}.tar .
+                        -cvf pipeline-node1-${VERSION}.tar .
 
-                    ls -lh freestyle-node1-${VERSION}.tar
+                    ls -lh pipeline-node1-${VERSION}.tar
                 '''
             }
         }
@@ -81,8 +81,8 @@ pipeline {
                         echo "Uploading Artifact to Nexus"
 
                         curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
-                        --upload-file freestyle-node1-${VERSION}.tar \
-                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${NEXUS_FOLDER}/${VERSION}/freestyle-node1-${VERSION}.tar"
+                        --upload-file pipeline-node1-${VERSION}.tar \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${NEXUS_FOLDER}/${VERSION}/pipeline-node1-${VERSION}.tar"
                     '''
                 }
             }
