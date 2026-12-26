@@ -1,0 +1,27 @@
+NODE Js PRODUCTION SCRIPT
+
+# cd "$WORKSPACE"
+
+cd /var/lib/jenkins/workspace/freestyle-node1/
+
+npm install
+
+# node module created
+
+pm2 restart nodel || pm2 start server.js-name nodel
+ 
+pm2 save
+
+tar -cvf-exclude=node_modules --exclude=.git "freestyle-node1-${VERSION}.tar".
+
+ROLLBACK SCRIPT:
+
+cd /var/lib/jenkins/workspace/freestyle-nodel/
+
+rm -rf./*
+
+curl -u admin: 123456789 -o /var/lib/jenkins/workspace/freestyle-nodel/freestyle-node1-$VERSION.tar
+
+http://localhost:8081/repository/nexus-node2/freestyle-nodel/freestyle-node1/$VERSION/freestyle-nodel-
+
+$VERSION.tar
