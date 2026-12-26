@@ -13,7 +13,7 @@ pipeline {
     environment {
         NEXUS_URL = "http://localhost:8081"
         NEXUS_REPO = "nexus-node2"
-        NEXUS_FOLDER = "freestyle-node1"
+        NEXUS_FOLDER = "pipeline-node1"
         APP_NAME = "node1"
         JENKINS_NODE_COOKIE = "dontkillme"
     }
@@ -38,7 +38,7 @@ pipeline {
 
                         curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
                         -o freestyle-node1-${VERSION}.tar \
-                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${NEXUS_FOLDER}/${VERSION}/freestyle-node1-${VERSION}.tar"
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${NEXUS_FOLDER}/${VERSION}/pipeline-node1-${VERSION}.tar"
 
                         echo "Download Completed"
 
@@ -53,7 +53,7 @@ pipeline {
                 sh '''
                     echo "Extracting Previous Version"
 
-                    tar -xvf freestyle-node1-${VERSION}.tar
+                    tar -xvf pipeline-node1-${VERSION}.tar
 
                     echo "Extraction Completed"
 
