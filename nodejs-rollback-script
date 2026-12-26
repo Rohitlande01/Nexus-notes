@@ -1,0 +1,19 @@
+ROLLBACK SCRIPT:
+
+cd /var/lib/jenkins/workspace/freestyle-nodel/
+
+rm -rf./*
+
+curl -u admin: 123456789 -o /var/lib/jenkins/workspace/freestyle-nodel/freestyle-node
+
+http://localhost:8081/repository/nexus-node2/freestyle-nodel/freestyle-nodel/$VERSIC 30
+
+$VERSION.tar
+
+tar -xvf freestyle-node1-$VERSION.tar
+
+npm install
+
+pm2 restart nodel || pm2 start server.js -name nodel
+
+pm2 save
