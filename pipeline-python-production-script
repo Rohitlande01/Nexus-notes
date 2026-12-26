@@ -1,0 +1,126 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        string(
+            name: 'VERSION',
+            defaultValue: '1.0.0',
+            description: 'Python production version'
+        )
+    }
+
+    environment {
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "nexus-python1"
+        NEXUS_FOLDER = "pipeline-python1"
+        APP_DIR = "/var/lib/jenkins/workspace/pipeline-python1"
+    }
+
+    stages {
+
+        stage('Git Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Stop Old Python Application') {
+            steps {
+                sh '''
+                    cd ${APP_DIR}
+
+                    echo "Stopping Old Flask Application"
+
+                    sudo pkill -f '[p]ython3 app.py' || true
+
+                    sleep 3
+                '''
+            }
+        }
+
+        stage('Install Python Dependencies') {
+            steps {
+                sh '''
+                    cd ${APP_DIR}
+
+                    echo "Installing Python Dependencies"
+
+                    sudo python3 -m pip install -r requirements.txt
+                '''
+            }
+        }
+
+        stage('Start Python Application') {
+            steps {
+                sh '''
+                    cd ${APP_DIR}
+
+                    echo "Starting Flask Application"
+
+                    export BUILD_ID=dontKillMe
+
+                    sudo nohup python3 app.py \
+                    > flask.log 2>&1 < /dev/null &
+
+                    sleep 5
+
+                    echo "Checking Flask Application"
+
+                    cat flask.log
+                '''
+            }
+        }
+
+        stage('Create TAR Artifact') {
+            steps {
+                sh '''
+                    cd ${APP_DIR}
+
+                    echo "Creating Python TAR Artifact"
+
+                    tar --exclude='./venv' \
+                        --exclude='./flask.log' \
+                        --exclude='./pipeline-python1-*.tar' \
+                        -cvf pipeline-python1-${VERSION}.tar .
+
+                    ls -lh freestyle-python1-${VERSION}.tar
+
+                    echo "Build Successful"
+                '''
+            }
+        }
+
+        stage('Upload Artifact to Nexus') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        cd ${APP_DIR}
+
+                        echo "Uploading Artifact to Nexus"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        --upload-file pipeline-python1-${VERSION}.tar \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${NEXUS_FOLDER}/${VERSION}/pipeline-python1-${VERSION}.tar"
+
+                        echo "Artifact Uploaded Successfully"
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Python Production Deployment Successful!'
+        }
+
+        failure {
+            echo 'Python Production Deployment Failed!'
+        }
+    }
+}
