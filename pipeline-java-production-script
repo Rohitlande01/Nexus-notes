@@ -1,0 +1,120 @@
+
+pipeline {
+    agent any
+
+    environment {
+        VERSION = "1.0.0"
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "nexus-java1"
+        TOMCAT_DIR = "/app/tomcat"
+        DEPLOY_DIR = "/app/tomcat/webapps"
+        JENKINS_NODE_COOKIE = "dontkillme"
+    }
+
+    stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Git Checkout') {
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/Rohitlande01/java1.git'
+            }
+        }
+
+        stage('Maven Build') {
+            steps {
+                sh '''
+                    echo "Building Java Application"
+                    mvn clean package
+
+                    ls -lh target/webapp.war
+                '''
+            }
+        }
+
+        stage('Upload WAR to Nexus') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        echo "Uploading WAR to Nexus"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        --upload-file target/webapp.war \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/nexus-java1/webapp/${VERSION}/webapp-${VERSION}.war"
+                    '''
+                }
+            }
+        }
+
+        stage('Stop Tomcat') {
+            steps {
+                sh '''
+                    echo "Stopping Tomcat"
+
+                    export JENKINS_NODE_COOKIE=dontkillme
+
+                    ${TOMCAT_DIR}/bin/shutdown.sh || true
+
+                    sleep 10
+                '''
+            }
+        }
+
+        stage('Remove Old Application') {
+            steps {
+                sh '''
+                    echo "Removing Old Application"
+
+                    sudo rm -rf ${DEPLOY_DIR}/nexus-java1
+                    sudo rm -f ${DEPLOY_DIR}/nexus-java1.war
+                '''
+            }
+        }
+
+        stage('Deploy New Application') {
+            steps {
+                sh '''
+                    echo "Deploying New WAR"
+
+                    sudo cp target/webapp.war \
+                    ${DEPLOY_DIR}/nexus-java1.war
+                '''
+            }
+        }
+
+        stage('Start Tomcat') {
+            steps {
+                sh '''
+                    echo "Starting Tomcat"
+
+                    export JENKINS_NODE_COOKIE=dontkillme
+
+                    ${TOMCAT_DIR}/bin/startup.sh
+
+                    sleep 10
+
+                    echo "Tomcat Deployment Completed"
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Java Production Deployment Successful!'
+        }
+
+        failure {
+            echo 'Java Production Deployment Failed!'
+        }
+    }
+}
