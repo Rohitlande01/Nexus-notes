@@ -1,0 +1,11 @@
+Rollback Script
+
+cd /var/www/html/react1
+
+rm -rf /var/www/html/react1/*
+
+curl -u admin:pass@123 -o /var/www/html/react1/freestyle-react-$VERSION.tar http://localhost:8081/repository/freestyle-react/freestyle-react/freestyle-react/$VERSION/freestyle-react-$VERSION.tar
+
+tar -xvf freestyle-react-$VERSION.tar
+
+cp -r dist/*
