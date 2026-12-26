@@ -1,0 +1,29 @@
+#!/bin/bash
+
+anagement
+
+echo "Starting React Deployment"
+
+#Install dependencies
+
+npm install
+
+#Build React project
+
+npm run build
+
+ctions
+
+tar -cvf freestyle-react-$VERSION.tar dist
+
+#zip -r freestyle-react-$VERSION.zip dist
+
+#Remove old deployment files
+
+rm -rf /var/www/html/react1/*
+
+#Copy new React build files
+
+cpr dist/ /var/www/html/react1/
+
+echo "React Application Deployed Successfully"
