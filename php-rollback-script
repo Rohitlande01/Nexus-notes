@@ -1,0 +1,9 @@
+/cd /var/www/myphp/nexus-php/
+
+rm -rf /var/www/myphp/nexus-php/*
+
+curl -u admin:pass@123 -o /var/www/myphp/nexus-php/php-project-$VERSION.tar
+
+http://localhost:8081/repository/php-project/nexus-php/php-project/$VERSION/php-project-$VERSION.tar
+
+tar -xvf php-project-$VERSION.tar
