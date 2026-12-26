@@ -1,0 +1,15 @@
+export JENKINS NODE COOKIE dontkillme
+
+/app/tomcat/bin/shutdown.sh || tree
+
+sleep 10
+
+rm -rf/app/tomcat/webapps/nexus javal
+
+rm -rf /app/tomcat/webapps/nexus.jawewar
+
+cort admin: Rohit@123/app/tomcat/webapps/nexus javal.war http://localhost:8081/repository/nexus-Javal/nexus-
+
+/app/tomcat/bin/startup.sh
+
+sleep 10
