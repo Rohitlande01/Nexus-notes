@@ -1,0 +1,102 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        string(
+            name: 'VERSION',
+            defaultValue: '1.0.0',
+            description: 'Enter rollback version'
+        )
+    }
+
+    environment {
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "pipeline-react"
+        NEXUS_FOLDER = "pipeline-react"
+        DEPLOY_DIR = "/var/www/html/react1"
+    }
+
+    stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Download Artifact from Nexus') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        echo "Downloading Previous React Version"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        -o pipeline-react-${VERSION}.tar \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${NEXUS_FOLDER}/${VERSION}/pipeline-react-${VERSION}.tar"
+
+                        echo "Download Completed"
+
+                        ls -lh pipeline-react-${VERSION}.tar
+                    '''
+                }
+            }
+        }
+
+        stage('Extract Rollback Artifact') {
+            steps {
+                sh '''
+                    echo "Extracting Previous React Version"
+
+                    tar -xvf freestyle-react-${VERSION}.tar
+
+                    echo "Checking Dist Directory"
+
+                    test -d dist
+                    ls -lh dist/
+                '''
+            }
+        }
+
+        stage('Remove Old Deployment Files') {
+            steps {
+                sh '''
+                    echo "Removing Current React Application"
+
+                    sudo mkdir -p ${DEPLOY_DIR}
+
+                    sudo find ${DEPLOY_DIR} \
+                    -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+                '''
+            }
+        }
+
+        stage('Deploy Previous React Version') {
+            steps {
+                sh '''
+                    echo "Restoring Previous React Application"
+
+                    sudo cp -r dist/. ${DEPLOY_DIR}/
+
+                    echo "React Rollback Completed Successfully"
+
+                    ls -lh ${DEPLOY_DIR}
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'React Rollback Successful!'
+        }
+
+        failure {
+            echo 'React Rollback Failed!'
+        }
+    }
+}
