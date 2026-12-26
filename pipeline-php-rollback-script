@@ -1,0 +1,86 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        string(
+            name: 'VERSION',
+            defaultValue: '1.0.0',
+            description: 'Enter rollback version'
+        )
+    }
+
+    environment {
+        NEXUS_URL = "http://localhost:8081"
+        NEXUS_REPO = "nexus-php"
+        NEXUS_FOLDER = "nexus-php1"
+        DEPLOY_DIR = "/var/www/myphp/nexus-php1"
+    }
+
+    stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Download Artifact from Nexus') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'nexus-credentials',
+                    usernameVariable: 'NEXUS_USER',
+                    passwordVariable: 'NEXUS_PASS'
+                )]) {
+                    sh '''
+                        echo "Downloading Previous PHP Version"
+
+                        curl -f -u "$NEXUS_USER:$NEXUS_PASS" \
+                        -o nexus-php1-${VERSION}.tar \
+                        "${NEXUS_URL}/repository/${NEXUS_REPO}/${NEXUS_FOLDER}/${VERSION}/nexus-php1-${VERSION}.tar"
+
+                        echo "Download Completed"
+
+                        ls -lh nexus-php1-${VERSION}.tar
+                    '''
+                }
+            }
+        }
+
+        stage('Remove Old Files') {
+            steps {
+                sh '''
+                    echo "Removing Old PHP Files"
+
+                    sudo mkdir -p ${DEPLOY_DIR}
+                    sudo rm -rf ${DEPLOY_DIR}/*
+                '''
+            }
+        }
+
+        stage('Extract Rollback Artifact') {
+            steps {
+                sh '''
+                    echo "Extracting Previous PHP Version"
+
+                    sudo tar -xf nexus-php1-${VERSION}.tar \
+                    -C ${DEPLOY_DIR}
+
+                    echo "PHP Rollback Completed"
+
+                    ls -lh ${DEPLOY_DIR}
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'PHP Rollback Successful!'
+        }
+
+        failure {
+            echo 'PHP Rollback Failed!'
+        }
+    }
+}
